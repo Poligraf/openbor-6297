@@ -13,7 +13,26 @@
 #else
 
 #include "sdlport.h"
+#ifdef PANDORYDX
+/* The device has no SDL2_gfx, which provides SDL2_framerate. The only use here is a frame cap:
+ * after each frame wait out the rest of the frame's time. Same three calls, Pandory only. */
+typedef struct { int unused; } FPSmanager;
+static Uint32 pdx_next_tick = 0;
+static Uint32 pdx_frame_ms = 5;
+static void SDL_initFramerate(FPSmanager *f) { (void)f; pdx_next_tick = SDL_GetTicks(); }
+static void SDL_setFramerate(FPSmanager *f, int rate) { (void)f; pdx_frame_ms = rate > 0 ? 1000 / rate : 0; }
+static void SDL_framerateDelay(FPSmanager *f)
+{
+	Uint32 now;
+	(void)f;
+	now = SDL_GetTicks();
+	if(pdx_next_tick > now) SDL_Delay(pdx_next_tick - now);
+	else pdx_next_tick = now;
+	pdx_next_tick += pdx_frame_ms;
+}
+#else
 #include "SDL2_framerate.h"
+#endif
 
 #include <math.h>
 #include "types.h"
@@ -67,6 +86,21 @@ void initSDL()
 	}
 #endif
 
+#ifdef GLES
+	/* PandoryDX: the Mali-400 speaks GLES2 over EGL only. Without these the SDL2 KMSDRM/EGL backend asks
+	 * for a desktop-GL surface and eglCreateWindowSurface fails. */
+	SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
+	SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 2);
+	SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
+	SDL_GL_SetAttribute(SDL_GL_RED_SIZE, 8);
+	SDL_GL_SetAttribute(SDL_GL_GREEN_SIZE, 8);
+	SDL_GL_SetAttribute(SDL_GL_BLUE_SIZE, 8);
+	SDL_GL_SetAttribute(SDL_GL_ALPHA_SIZE, 8);
+	SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 0);
+	SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE, 0);
+	SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
+#endif
+
 	SDL_GetCurrentDisplayMode(0, &video_info);
 	nativeWidth = video_info.w;
 	nativeHeight = video_info.h;
@@ -94,7 +128,7 @@ int SetVideoMode(int w, int h, int bpp, bool gl)
 	if(gl) flags |= SDL_WINDOW_OPENGL;
 	if(savedata.fullscreen) flags |= SDL_WINDOW_FULLSCREEN_DESKTOP;
 
-	if(!(SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN_DESKTOP))
+	if(window && !(SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN_DESKTOP))
 		SDL_GetWindowPosition(window, &last_x, &last_y);
 
 	if(window && gl != last_gl)
@@ -104,8 +138,8 @@ int SetVideoMode(int w, int h, int bpp, bool gl)
 	}
 	last_gl = gl;
 
+	/* Destroying the renderer frees its textures too: do not destroy the texture again (SDL asserts). */
 	if(renderer) SDL_DestroyRenderer(renderer);
-	if(texture)  SDL_DestroyTexture(texture);
 	renderer = NULL;
 	texture = NULL;
 
