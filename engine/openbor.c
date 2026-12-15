@@ -3227,7 +3227,11 @@ void clearsettings()
     savedata.logo = 0;
     savedata.uselog = 1;
     savedata.debuginfo = 0;
+#ifdef PANDORYDX
+    savedata.fullscreen = 1; /* the cabinet has one screen: always fullscreen (desktop size) */
+#else
     savedata.fullscreen = 0;
+#endif
     savedata.stretch = 0;
 
     savedata.swfilter = 0;
