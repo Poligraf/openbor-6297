@@ -58,30 +58,13 @@ void initSDL()
 		borExit(0);
 	}
 	SDL_ShowCursor(SDL_DISABLE);
-	//atexit(SDL_Quit); //White Dragon: use SDL_Quit() into sdlport.c it's best practice!
+	atexit(SDL_Quit);
 
 #ifdef LOADGL
 	if(SDL_GL_LoadLibrary(NULL) < 0)
 	{
 		printf("Warning: couldn't load OpenGL library (%s)\n", SDL_GetError());
 	}
-#endif
-
-#ifdef GLES
-	/* PandoryDX: Mali-400 only speaks GLES2 over EGL. Without these hints
-	 * SDL2's KMSDRM/EGL backend tries to negotiate a desktop-GL surface
-	 * and eglCreateWindowSurface fails ("Could not create EGL window
-	 * surface"), because no matching EGL config exists on this driver. */
-	SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
-	SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 2);
-	SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
-	SDL_GL_SetAttribute(SDL_GL_RED_SIZE, 8);
-	SDL_GL_SetAttribute(SDL_GL_GREEN_SIZE, 8);
-	SDL_GL_SetAttribute(SDL_GL_BLUE_SIZE, 8);
-	SDL_GL_SetAttribute(SDL_GL_ALPHA_SIZE, 8);
-	SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 0);
-	SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE, 0);
-	SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
 #endif
 
 	SDL_GetCurrentDisplayMode(0, &video_info);
@@ -104,9 +87,6 @@ static unsigned pixelformats[4] = {SDL_PIXELFORMAT_INDEX8, SDL_PIXELFORMAT_BGR56
 int SetVideoMode(int w, int h, int bpp, bool gl)
 {
 	int flags = SDL_WINDOW_SHOWN | SDL_WINDOW_INPUT_FOCUS;
-
-	/* PandoryDX: always boot in fullscreen desktop mode. */
-	flags |= SDL_WINDOW_FULLSCREEN_DESKTOP;
 	static bool last_gl = false;
 	static int last_x = SDL_WINDOWPOS_UNDEFINED;
 	static int last_y = SDL_WINDOWPOS_UNDEFINED;
@@ -114,7 +94,7 @@ int SetVideoMode(int w, int h, int bpp, bool gl)
 	if(gl) flags |= SDL_WINDOW_OPENGL;
 	if(savedata.fullscreen) flags |= SDL_WINDOW_FULLSCREEN_DESKTOP;
 
-	if(window && !(SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN_DESKTOP))
+	if(!(SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN_DESKTOP))
 		SDL_GetWindowPosition(window, &last_x, &last_y);
 
 	if(window && gl != last_gl)
@@ -124,22 +104,28 @@ int SetVideoMode(int w, int h, int bpp, bool gl)
 	}
 	last_gl = gl;
 
-if(renderer)
-{
-    SDL_DestroyRenderer(renderer);
-    renderer = NULL;
-}
-
-texture = NULL;
+	if(renderer) SDL_DestroyRenderer(renderer);
+	if(texture)  SDL_DestroyTexture(texture);
+	renderer = NULL;
+	texture = NULL;
 
 	if(window)
 	{
-		/* PandoryDX: always keep OpenBOR fullscreen. */
-		if(SDL_SetWindowFullscreen(window, SDL_WINDOW_FULLSCREEN_DESKTOP) != 0)
+		if(savedata.fullscreen)
 		{
-			printf("Warning: failed to enter fullscreen: %s\\n", SDL_GetError());
+			SDL_SetWindowFullscreen(window, SDL_WINDOW_FULLSCREEN_DESKTOP);
 		}
-		SDL_ShowWindow(window);
+		else
+		{
+#ifndef WIN // hiding and showing the window is problematic on Windows
+			if(SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN_DESKTOP)
+				SDL_HideWindow(window);
+#endif
+			SDL_SetWindowFullscreen(window, 0);
+			SDL_SetWindowSize(window, w, h);
+			SDL_SetWindowPosition(window, last_x, last_y);
+			SDL_ShowWindow(window);
+		}
 	}
 	else
 	{
@@ -150,11 +136,8 @@ texture = NULL;
 			return 0;
 		}
 		SDL_Surface* icon = (SDL_Surface*)pngToSurface((void*)openbor_icon_32x32_png.data);
-		if(icon)
-		{
-			SDL_SetWindowIcon(window, icon);
-			SDL_FreeSurface(icon);
-		}
+		SDL_SetWindowIcon(window, icon);
+		SDL_FreeSurface(icon);
 		if(!savedata.fullscreen) SDL_GetWindowPosition(window, &last_x, &last_y);
 	}
 
@@ -208,25 +191,6 @@ int video_set_mode(s_videomodes videomodes)
 	                            pixelformats[videomodes.pixel-1],
 	                            SDL_TEXTUREACCESS_STREAMING,
 	                            videomodes.hRes, videomodes.vRes);
-
-	if(!texture)
-	{
-		printf("Error: failed to create video texture: %s\\n", SDL_GetError());
-
-		if(renderer)
-		{
-			SDL_DestroyRenderer(renderer);
-			renderer = NULL;
-		}
-
-		if(window)
-		{
-			SDL_DestroyWindow(window);
-			window = NULL;
-		}
-
-		return 0;
-	}
 
 	SDL_ShowCursor(SDL_DISABLE);
 	SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
@@ -308,11 +272,7 @@ int video_setup_yuv_overlay(const yuv_video_mode *mode)
 	yuv_mode = 1;
 	if(opengl) return video_gl_setup_yuv_overlay(mode);
 
-	if(texture)
-{
-    SDL_DestroyTexture(texture);
-    texture = NULL;
-}
+	SDL_DestroyTexture(texture);
 	SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "linear");
 	texture = SDL_CreateTexture(renderer,
 	                            SDL_PIXELFORMAT_YV12,
