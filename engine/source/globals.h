@@ -60,6 +60,11 @@
 #define strnicmp strncasecmp
 #endif
 
+#if defined(OPENDINGUX) || defined(PANDORYDX)
+#define stricmp strcasecmp
+#define strnicmp strncasecmp
+#endif
+
 #include "packfile.h"
 
 /////////////////////////////////////////////////////////////////////////////

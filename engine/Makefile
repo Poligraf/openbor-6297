@@ -208,6 +208,38 @@ endif
 endif
 
 
+
+ifdef BUILD_PANDORYDX
+TARGET          = $(VERSION_NAME).elf
+TARGET_FINAL    = $(VERSION_NAME)
+TARGET_PLATFORM = LINUX
+BUILD_LINUX     = 1
+BUILD_SDL       = 1
+BUILD_GFX       = 1
+BUILD_PTHREAD   = 1
+BUILD_SDL_IO   = 1
+BUILD_VORBIS    = 1
+BUILD_GLES      = 1
+BUILDING        = 1
+BUILD_WEBM      = 1
+#   export PDXTRIPLE=arm-buildroot-linux-gnueabihf
+PANDORYDX_TOOLCHAIN = /home/televizorgore/zpandorytool/build/linux/toolchain/pandorydx_buildroot/output/host
+PANDORYDX_SYSROOT   = $(PANDORYDX_TOOLCHAIN)/arm-buildroot-linux-gnueabihf/sysroot
+STRIP = /home/televizorgore/zpandorytool/build/linux/toolchain/pandorydx_buildroot/output/host/bin/arm-linux-gnueabihf-strip
+
+CC              = $(PANDORYDX_TOOLCHAIN)/bin/arm-linux-gnueabihf-gcc
+INCLUDES        = $(PANDORYDX_SYSROOT)/usr/include/ \
+                  $(PANDORYDX_SYSROOT)/usr/include/SDL2 \
+                  $(PANDORYDX_SYSROOT)/usr/include/SDL
+OBJTYPE         = elf
+LIBRARIES       = $(PANDORYDX_SYSROOT)/usr/lib
+ARCHFLAGS       = -mcpu=cortex-a7 -mfpu=neon-vfpv4 -mfloat-abi=hard
+CFLAGS          += -DPANDORYDX
+
+CFLAGS          +=-Isource/webmlib
+endif
+
+
 #----------------------------------------------------------------------------------------------------
 # Directories
 #----------------------------------------------------------------------------------------------------
@@ -442,12 +474,12 @@ OBJS            = $(MAIN)                                                       
 #----------------------------------------------------------------------------------------------------
 
 CFLAGS 	       += $(addprefix -I", $(addsuffix ", $(INCS))) $(ARCHFLAGS) -D$(TARGET_PLATFORM)
-CFLAGS 	       += -g -Wall -Werror -fsigned-char -std=gnu99
+CFLAGS 	       += -g -Wall -Werror -fsigned-char -std=gnu99 -Wno-lto-type-mismatch -Wno-unused-variable -Wno-implicit-function-declaration -Wno-error=overflow -Wno-overflow -Wno-error=coverage-mismatch
 
 
 ifndef BUILD_DARWIN
 ifdef BUILD_LINUX
-CFLAGS         += -Wno-unused-result `pkg-config sdl2 --cflags`
+CFLAGS         += -Wno-unused-result 
 endif
 endif
 
@@ -620,6 +652,12 @@ endif
 
 
 LIBS           += -lpng -lz -lm
+
+
+ifdef BUILD_PANDORYDX
+STRIP 	        = /home/televizorgore/zpandorytool/build/linux/toolchain/pandorydx_buildroot/output/host/bin/arm-linux-gnueabihf-strip $(TARGET) -o $(TARGET_FINAL)
+endif
+
 
 #----------------------------------------------------------------------------------------------------
 # Rules to manage Files and Libraries for PSP

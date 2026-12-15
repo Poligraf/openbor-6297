@@ -3205,7 +3205,16 @@ void clearsettings()
     savedata.gamma = 0;
     savedata.brightness = 0;
     savedata.usesound = 1;
+#ifdef PANDORYDX
+    // The RK3128/Mali-400 audio codec's native rate is 48000. Requesting
+    // anything else forces SDL's ALSA backend to resample on every audio
+    // callback, which is expensive enough on this CPU to crackle under
+    // load spikes (e.g. game logic from a button press). This mirrors the
+    // audio_out_rate=48000 fix already confirmed to work in RetroArch.
+    savedata.soundrate = 48000;
+#else
     savedata.soundrate = 44100;
+#endif
     savedata.soundbits = 16;
     savedata.soundvol = 15;
     savedata.usemusic = 1;
@@ -39021,12 +39030,23 @@ void menu_options_soundcard()
                 }
                 if(savedata.soundrate < 11025)
                 {
+#ifdef PANDORYDX
+                    savedata.soundrate = 48000;
+#else
                     savedata.soundrate = 44100;
+#endif
                 }
+#ifdef PANDORYDX
+                if(savedata.soundrate > 48000)
+                {
+                    savedata.soundrate = 11025;
+                }
+#else
                 if(savedata.soundrate > 44100)
                 {
                     savedata.soundrate = 11025;
                 }
+#endif
                 break;
             case 1:
                 savedata.soundbits = (savedata.soundbits ^ (8 + 16));

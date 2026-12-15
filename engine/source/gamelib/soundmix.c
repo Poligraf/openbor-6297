@@ -650,6 +650,13 @@ int sound_play_sample(int samplenum, unsigned int priority, int lvolume, int rvo
         return -1;
     }
 
+#ifdef SDL
+    // vchannel[] is also read/written by the audio callback thread; lock
+    // it out for the duration of channel selection and setup below so it
+    // never sees a half-updated channel.
+    SB_lock();
+#endif
+
     // Try to find unused SFX channel
     channel = -1;
     for(i = 0; i < max_channels; i++)
@@ -673,6 +680,9 @@ int sound_play_sample(int samplenum, unsigned int priority, int lvolume, int rvo
         }
         if(prio_low > priority)
         {
+#ifdef SDL
+            SB_unlock();
+#endif
             return -1;
         }
     }
@@ -706,6 +716,10 @@ int sound_play_sample(int samplenum, unsigned int priority, int lvolume, int rvo
     vchannel[channel].paused = 0;
     vchannel[channel].playid = ++sample_play_id;
 
+#ifdef SDL
+    SB_unlock();
+#endif
+
     return channel;
 }
 
@@ -714,7 +728,13 @@ int sound_loop_sample(int samplenum, unsigned int priority, int lvolume, int rvo
     int ch = sound_play_sample(samplenum, priority, lvolume, rvolume, speed);
     if(ch >= 0)
     {
+#ifdef SDL
+        SB_lock();
+#endif
         vchannel[ch].active = CHANNEL_LOOPING;
+#ifdef SDL
+        SB_unlock();
+#endif
     }
     return ch;
 }
@@ -750,30 +770,54 @@ void sound_stop_sample(int channel)
     {
         return;
     }
+#ifdef SDL
+    SB_lock();
+#endif
     vchannel[channel].active = 0;
+#ifdef SDL
+    SB_unlock();
+#endif
 }
 
 void sound_stopall_sample()
 {
     int channel;
+#ifdef SDL
+    SB_lock();
+#endif
     for(channel = 0; channel < max_channels; channel++)
     {
         vchannel[channel].active = 0;
     }
+#ifdef SDL
+    SB_unlock();
+#endif
 }
 
 void sound_pause_sample(int toggle)
 {
     int channel;
+#ifdef SDL
+    SB_lock();
+#endif
     for(channel = 0; channel < max_channels; channel++)
     {
         vchannel[channel].paused = toggle;
     }
+#ifdef SDL
+    SB_unlock();
+#endif
 }
 
 void sound_pause_single_sample(int toggle, int channel)
 {
+#ifdef SDL
+    SB_lock();
+#endif
     vchannel[channel].paused = toggle;
+#ifdef SDL
+    SB_unlock();
+#endif
 }
 
 void sound_volume_sample(int channel, int lvolume, int rvolume)
@@ -798,8 +842,14 @@ void sound_volume_sample(int channel, int lvolume, int rvolume)
     {
         rvolume = MAXVOLUME;
     }
+#ifdef SDL
+    SB_lock();
+#endif
     vchannel[channel].volume[0] = lvolume;
     vchannel[channel].volume[1] = rvolume;
+#ifdef SDL
+    SB_unlock();
+#endif
 }
 
 int sound_getpos_sample(int channel)

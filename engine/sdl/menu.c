@@ -161,7 +161,7 @@ static void sortList()
 	{
 		for(i=0; i<j; i++)
 		{
-			if(stricmp(filelist[i].filename, filelist[i+1].filename)>0)
+			if(strcasecmp(filelist[i].filename, filelist[i+1].filename)>0)
 			{
 				temp = filelist[i];
 				filelist[i] = filelist[i+1];
