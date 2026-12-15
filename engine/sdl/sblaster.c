@@ -11,6 +11,8 @@
 #include "sblaster.h"
 #include "soundmix.h"
 #include "sdlport.h"
+#include <stdio.h>
+#include <stdlib.h>
 
 static SDL_AudioSpec cspec;
 static SDL_AudioDeviceID audio_dev;
@@ -40,7 +42,30 @@ int SB_playstart(int bits, int samplerate)
 	//SDL_PauseAudio(1);
 	SDL_PauseAudioDevice(audio_dev, 1);
 	//if (SDL_OpenAudio(&spec,&cspec)<0) return 0;
+#ifdef PANDORYDX
+	/* Pandory DX: the stock card can be busy for a moment after a launch (SDL's "default" device
+	 * fails with "Device or resource busy"). Retry, then fall back to SDL's default device.
+	 * The launcher sets AUDIODEV=internal, the stock playback card (see ports/pandory/README.md). */
+	{
+		int try;
+		for (try = 0; try < 4 && !audio_dev; try++)
+		{
+			if (try == 2) unsetenv("AUDIODEV"); /* never an empty string: ALSA would use a device named "" */
+			audio_dev = SDL_OpenAudioDevice(NULL, 0, &spec, &cspec, 0);
+			if (!audio_dev)
+			{
+				fprintf(stderr, "audio: open failed (try %d, AUDIODEV=%s): %s\n", try + 1,
+					getenv("AUDIODEV") ? getenv("AUDIODEV") : "(unset)", SDL_GetError());
+				SDL_Delay(250);
+			}
+		}
+		if (!audio_dev) return 0;
+		fprintf(stderr, "audio: opened, %d Hz, %d channels, %d frames a buffer (%s)\n", cspec.freq,
+			cspec.channels, cspec.samples, SDL_GetCurrentAudioDriver());
+	}
+#else
 	if (!(audio_dev = SDL_OpenAudioDevice(NULL, 0, &spec, &cspec, 0))) return 0; //SDL_AUDIO_ALLOW_FREQUENCY_CHANGE | SDL_AUDIO_ALLOW_CHANNELS_CHANGE
+#endif
 	//SDL_PauseAudio(0);
 	SDL_PauseAudioDevice(audio_dev, 0);
 
@@ -52,6 +77,18 @@ void SB_playstop()
 {
 	//SDL_CloseAudio();
     SDL_CloseAudioDevice(audio_dev);
+}
+
+/* The mixer (soundmix.c) reads and writes its channel table from the game thread while the audio
+ * callback reads it too: it takes this lock around each change. */
+void SB_lock(void)
+{
+	if (audio_dev) SDL_LockAudioDevice(audio_dev);
+}
+
+void SB_unlock(void)
+{
+	if (audio_dev) SDL_UnlockAudioDevice(audio_dev);
 }
 
 void SB_setvolume(char dev, char volume)

@@ -29,6 +29,8 @@ extern char *errptr;
 // The interface
 int SB_playstart(int bits, int samplerate);
 void SB_playstop();
+void SB_lock(void);
+void SB_unlock(void);
 
 //int SB_getvolume(char dev);
 void SB_setvolume(char dev, char volume);
