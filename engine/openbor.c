@@ -34793,7 +34793,12 @@ void apply_controls()
 
     for(p = 0; p < MAX_PLAYERS; p++)
     {
+#if defined(PANDORYDX) && defined(SDL2)
+        /* Cabinet: every player's own Select is Escape (P1 I, P2 9), the same way as the other buttons. */
+        control_setkey(playercontrolpointers[p], FLAG_ESC,        p == 1 ? CONTROL_DEFAULT2_ESC : CONTROL_ESC);
+#else
         control_setkey(playercontrolpointers[p], FLAG_ESC,        CONTROL_ESC);
+#endif
         control_setkey(playercontrolpointers[p], FLAG_MOVEUP,     savedata.keys[p][SDID_MOVEUP]);
         control_setkey(playercontrolpointers[p], FLAG_MOVEDOWN,   savedata.keys[p][SDID_MOVEDOWN]);
         control_setkey(playercontrolpointers[p], FLAG_MOVELEFT,   savedata.keys[p][SDID_MOVELEFT]);

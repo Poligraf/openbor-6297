@@ -19,6 +19,9 @@ done
 [ -n "$DEPS" ] || DEPS="$SDK/ports/.cache/openbor-deps"
 [ -d "$SDK/existing_toolchain_gcc_6.3.1_linaro" ] || { echo "no Pandory toolchain at $SDK" >&2; exit 1; }
 [ -f "$DEPS/lib/libvorbisfile.so.3" ] || { echo "missing libraries in $DEPS/lib (see the README)" >&2; exit 1; }
+# libvpx.so.12 needs the decoder ABI 12 (VPX_CODEC 4 + IMAGE 5 + DECODER 3). Older headers make vpx_codec_dec_init fail.
+IMG=$(sed -n 's/^#define VPX_IMAGE_ABI_VERSION *(\([0-9]*\)).*/\1/p' "$DEPS/include/vpx/vpx_image.h" | head -1)
+[ "$((4 + ${IMG:-0} + 3))" = 12 ] || { echo "libvpx headers in $DEPS/include are not ABI 12 (image ABI '${IMG:-?}')" >&2; exit 1; }
 [ -f "$DEPS/include/SDL.h" ] || [ -d "$SDK/ports/.cache/sdl207/include" ] || { echo "no SDL 2.0.7 headers" >&2; exit 1; }
 
 # Build in a copy: the make writes object files, and the source tree stays clean.
